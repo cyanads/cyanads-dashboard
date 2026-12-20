@@ -303,7 +303,7 @@ const generateMock = (baseRev, variance, hours = 48) => {
 };
 const MOCK_DATA = {
   PLL:     { color: T.pll,     hourly: generateMock(62,30), mtd: { revenue:14820, pub_cost:9110, limelight_fee:1482, ad_serving_charge:0, profit:4228, margin_pct:28.5, impressions:18420000 } },
-  Attekmi: { color: T.attekmi, hourly: generateMock(38,20), mtd: { revenue:8940,  pub_cost:5800, server_fee:441,    profit:2697, margin_pct:30.2, impressions:11200000 } },
+  Attekmi: { color: T.attekmi, hourly: generateMock(38,20), mtd: { revenue:8940,  pub_cost:5800, server_fee:1252,   profit:1888, margin_pct:21.1, impressions:11200000 } },
   IScream: { color: T.iscream, hourly: generateMock(25,15), mtd: { revenue:5620,  pub_cost:3410, platform_cost:224, profit:1985, margin_pct:35.3, impressions:7840000  } },
 };
 
@@ -576,7 +576,7 @@ const OverviewTab = ({ DATA, DATA_LM, fetchLastMonth }) => {
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(270px,1fr))", gap:12 }}>
         {[
           ["PLL",     aggPLL, [["Revenue",aggPLL.revenue,T.text],["Pub Cost",-aggPLL.pub_cost,T.textMuted],["Limelight Fee (10%, $500 min)",-aggPLL.limelight_fee,T.textMuted],["Ad-Serving Fee",-aggPLL.ad_serving_charge,T.textMuted],["Net Profit",aggPLL.profit,T.green]]],
-          ["Attekmi", aggAtt, [["Revenue",aggAtt.revenue,T.text],["Pub Cost",-aggAtt.pub_cost,T.textMuted],["Server Fee (14%)",-aggAtt.server_fee,T.textMuted],["Net Profit",aggAtt.profit,T.green]]],
+          ["Attekmi", aggAtt, [["Revenue",aggAtt.revenue,T.text],["Pub Cost",-aggAtt.pub_cost,T.textMuted],["Server Fee (14% of revenue)",-aggAtt.server_fee,T.textMuted],["Net Profit",aggAtt.profit,T.green]]],
           ["IScream", aggIsc, [["Revenue",aggIsc.revenue,T.text],["Pub Cost",-aggIsc.pub_cost,T.textMuted],["Platform Cost",-aggIsc.platform_cost,T.textMuted],["Net Profit",aggIsc.profit,T.green]]],
         ].map(([src, srcAgg, rows]) => (
           <div key={src} style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:12, padding:16 }}>
