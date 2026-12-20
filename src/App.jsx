@@ -818,87 +818,6 @@ Total
   );
 };
 
-// ─── Ask AI Tab ───────────────────────────────────────────────────────────────
-const AskAiTab = ({ DATA }) => {
-  const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [history, setHistory] = useState([]);
-
-  const agg = {
-    revenue: Object.values(DATA).reduce((s,d)=>s+d.mtd.revenue,0),
-    profit:  Object.values(DATA).reduce((s,d)=>s+d.mtd.profit,0),
-  };
-
-  const systemPrompt = `You are CyanAds Revenue Intelligence AI with access to live data.
-
-LIVE MTD DATA:
-PLL:     rev=${fmt(DATA.PLL.mtd.revenue)}     profit=${fmt(DATA.PLL.mtd.profit)}     margin=${DATA.PLL.mtd.margin_pct}%  limelight=${fmt(DATA.PLL.mtd.limelight_fee)} ad_serving=${fmt(DATA.PLL.mtd.ad_serving_charge||0)} imps=${fmtImps(DATA.PLL.mtd.impressions)}
-Attekmi: rev=${fmt(DATA.Attekmi.mtd.revenue)} profit=${fmt(DATA.Attekmi.mtd.profit)} margin=${DATA.Attekmi.mtd.margin_pct}% imps=${fmtImps(DATA.Attekmi.mtd.impressions)}
-IScream: rev=${fmt(DATA.IScream.mtd.revenue)} profit=${fmt(DATA.IScream.mtd.profit)} margin=${DATA.IScream.mtd.margin_pct}% imps=${fmtImps(DATA.IScream.mtd.impressions)}
-Total:   rev=${fmt(agg.revenue)} profit=${fmt(agg.profit)}
-
-Fee structures: PLL limelight_fee=10% gross (with a $500/mo platform minimum on this fee only) + a separate, uncapped ad-serving charge of $0.00005 CPM on unfilled opportunities when fill rate <0.05%, Attekmi server_fee=14% gross profit, IScream platform_cost=min($0.18CPM,5% gross).
-Features: Hourly monitor (±50%/±$50 threshold), detail reports, campaign auto-duplication (on INCREASE, not IScream), margin optimizer (supervised Phase 1, FLOOR=30% CEILING=70% STEP=10%), daily 9AM summary.
-Answer concisely and actionably.`;
-
-  const ask = async () => {
-    if (!prompt.trim() || loading) return;
-    const userMsg = prompt;
-    setPrompt("");
-    setLoading(true);
-    const newHistory = [...history, { role:"user", text:userMsg }];
-    setHistory(newHistory);
-    try {
-      const messages = newHistory.map(m=>({ role:m.role==="user"?"user":"assistant", content:m.text }));
-      const resp = await fetch("https://api.anthropic.com/v1/messages", {
-        method:"POST",
-        headers:{ "Content-Type":"application/json" },
-        body:JSON.stringify({ model:"claude-sonnet-4-20250514", max_tokens:1000, system:systemPrompt, messages }),
-      });
-      const data = await resp.json();
-      setHistory([...newHistory, { role:"assistant", text:data.content?.[0]?.text||"No response." }]);
-    } catch(e) {
-      setHistory([...newHistory, { role:"assistant", text:`Error: ${e.message}` }]);
-    }
-    setLoading(false);
-  };
-
-  const suggestions = ["Which source has the best margin?","How is PLL performing this month?","Should I activate autonomous margin mode?","Compare IScream vs Attekmi profitability","What's my total profit margin MTD?"];
-
-  return (
-    <div style={{ display:"flex", flexDirection:"column", gap:14 }}>
-      <SectionHeader title="Revenue Intelligence" sub="Powered by Claude — using your live data" />
-      <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:12, padding:16, minHeight:300, display:"flex", flexDirection:"column", gap:10, overflowY:"auto", maxHeight:420 }}>
-        {history.length===0 && (
-          <div style={{ color:T.textMuted, fontSize:12, lineHeight:1.7 }}>
-            💡 Ask anything about your live revenue data.
-            <div style={{ display:"flex", flexWrap:"wrap", gap:6, marginTop:10 }}>
-              {suggestions.map((s,i)=>(
-                <button key={i} onClick={()=>setPrompt(s)} style={{ background:T.surfaceAlt, border:`1px solid ${T.border}`, borderRadius:16, padding:"4px 10px", color:T.textMuted, fontSize:11, cursor:"pointer", fontFamily:"monospace", transition:"all 0.15s" }}
-                  onMouseEnter={e=>{e.target.style.borderColor=T.accent+"66";e.target.style.color=T.accent;}}
-                  onMouseLeave={e=>{e.target.style.borderColor=T.border;e.target.style.color=T.textMuted;}}>{s}</button>
-              ))}
-            </div>
-          </div>
-        )}
-        {history.map((m,i)=>(
-          <div key={i} style={{ display:"flex", flexDirection:"column", alignItems:m.role==="user"?"flex-end":"flex-start" }}>
-            <div style={{ background:m.role==="user"?T.accent+"22":T.surfaceAlt, border:`1px solid ${m.role==="user"?T.accent+"44":T.border}`, borderRadius:m.role==="user"?"10px 10px 3px 10px":"10px 10px 10px 3px", padding:"9px 13px", maxWidth:"87%", fontSize:12, color:T.text, lineHeight:1.6, whiteSpace:"pre-wrap" }}>{m.text}</div>
-          </div>
-        ))}
-        {loading && <div style={{ color:T.textMuted, fontSize:11 }}>⏳ Analyzing your data…</div>}
-      </div>
-      <div style={{ display:"flex", gap:8 }}>
-        <input value={prompt} onChange={e=>setPrompt(e.target.value)} onKeyDown={e=>e.key==="Enter"&&!e.shiftKey&&ask()}
-          placeholder="Ask about your revenue data…"
-          style={{ flex:1, background:T.surfaceAlt, border:`1px solid ${T.border}`, borderRadius:8, padding:"9px 13px", color:T.text, fontSize:12, fontFamily:"monospace", outline:"none" }}
-          onFocus={e=>e.target.style.borderColor=T.accent} onBlur={e=>e.target.style.borderColor=T.border} />
-        <button onClick={ask} disabled={loading||!prompt.trim()} style={{ background:loading||!prompt.trim()?T.border:T.accent, color:loading||!prompt.trim()?T.textMuted:T.bg, border:"none", borderRadius:8, padding:"9px 16px", cursor:loading||!prompt.trim()?"not-allowed":"pointer", fontWeight:700, fontSize:13, fontFamily:"'Syne',sans-serif" }}>Send</button>
-      </div>
-    </div>
-  );
-};
-
 // ─── Tabs Config ──────────────────────────────────────────────────────────────
 const TABS = [
   { id:"overview",  label:"Overview",         icon:"◈" },
@@ -906,7 +825,6 @@ const TABS = [
   { id:"alerts",    label:"Alerts",           icon:"🔔" },
   { id:"optimizer", label:"Margin Optimizer", icon:"📊" },
   { id:"daily",     label:"Daily Summary",    icon:"📅" },
-  { id:"ai",        label:"Ask AI",           icon:"✦" },
 ];
 
 // ─── Main App ─────────────────────────────────────────────────────────────────
@@ -968,7 +886,6 @@ export default function App() {
           {tab==="alerts"    && <AlertsTab    {...tabProps} />}
           {tab==="optimizer" && <OptimizerTab {...tabProps} />}
           {tab==="daily"     && <DailyTab     {...tabProps} />}
-          {tab==="ai"        && <AskAiTab     {...tabProps} />}
         </main>
 
         {/* Footer */}
