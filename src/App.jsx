@@ -287,11 +287,6 @@ const MOCK_ALERTS = [
   { ts:"2026-05-28 22:05", source:"IScream", type:"INCREASE", dollar:51.80,  pct:70.3,  bundle:"com.fitness.tracker" },
   { ts:"2026-05-28 17:05", source:"PLL",     type:"DROP",     dollar:-80.10, pct:-78.4, bundle:"com.weather.live" },
 ];
-const MOCK_OPTIMIZER = [
-  { publisher:"PubMatic SSP", action:"RAISE_MARGIN", current:"35%", proposed:"45%", ecpm:2.84, avg_bid:3.42, fill:"0.0182%", profit:48.20, outcome:"OUTCOME_POSITIVE" },
-  { publisher:"OpenX DSP",    action:"HOLD",         current:"40%", proposed:"40%", ecpm:3.10, avg_bid:3.08, fill:"0.0244%", profit:32.10, outcome:"PROPOSED" },
-  { publisher:"Magnite",      action:"LOWER_MARGIN", current:"50%", proposed:"40%", ecpm:1.20, avg_bid:2.80, fill:"0.0031%", profit:18.40, outcome:"OUTCOME_NEGATIVE" },
-];
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 const fmt     = (v, d=2) => v==null ? "—" : `$${Math.abs(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d})}`;
@@ -690,60 +685,6 @@ const AlertsTab = () => (
   </div>
 );
 
-// ─── Margin Optimizer Tab ─────────────────────────────────────────────────────
-const OptimizerTab = () => {
-  const actionColor  = { RAISE_MARGIN:T.green, LOWER_MARGIN:T.red, HOLD:T.textMuted };
-  const outcomeColor = { OUTCOME_POSITIVE:T.green, OUTCOME_NEGATIVE:T.red, OUTCOME_NEUTRAL:T.amber, PROPOSED:T.accent };
-  const outcomeLabel = { OUTCOME_POSITIVE:"✅ Positive", OUTCOME_NEGATIVE:"❌ Negative", OUTCOME_NEUTRAL:"⚪ Neutral", PROPOSED:"⏳ Proposed" };
-  return (
-    <div style={{ display:"flex", flexDirection:"column", gap:18 }}>
-      <SectionHeader title="Margin Optimizer" sub="Phase 1 — supervised proposals only" />
-      <div style={{ background:T.amber+"11", border:`1px solid ${T.amber}33`, borderRadius:8, padding:"10px 14px", color:T.amber, fontSize:12 }}>
-        ⚠️ <strong>Supervised Mode</strong> — Proposals require manual review. MARGIN_FLOOR=30%, CEILING=70%, STEP=10%.
-      </div>
-      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill,minmax(140px,1fr))", gap:10 }}>
-        <KpiCard label="Evaluated"       value={MOCK_OPTIMIZER.length}                                        icon="📊" />
-        <KpiCard label="Raise Proposals" value={MOCK_OPTIMIZER.filter(r=>r.action==="RAISE_MARGIN").length}  color={T.green} icon="🔺" />
-        <KpiCard label="Lower Proposals" value={MOCK_OPTIMIZER.filter(r=>r.action==="LOWER_MARGIN").length}  color={T.red}   icon="🔻" />
-        <KpiCard label="Holds"           value={MOCK_OPTIMIZER.filter(r=>r.action==="HOLD").length}          icon="⏸" />
-      </div>
-      <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-        {MOCK_OPTIMIZER.map((p,i)=>(
-          <div key={i} style={{ background:T.surface, border:`1px solid ${T.border}`, borderLeft:`3px solid ${actionColor[p.action]||T.border}`, borderRadius:10, padding:"14px 18px" }}>
-            <div style={{ display:"flex", gap:8, alignItems:"center", marginBottom:10, flexWrap:"wrap" }}>
-              <span style={{ color:T.text, fontWeight:700, fontFamily:"'Syne',sans-serif" }}>{p.publisher}</span>
-              <span style={{ color:actionColor[p.action], fontFamily:"monospace", fontSize:11, background:(actionColor[p.action]||T.border)+"22", padding:"2px 8px", borderRadius:4 }}>{p.action.replace(/_/g," ")}</span>
-              <span style={{ color:outcomeColor[p.outcome], fontSize:11 }}>{outcomeLabel[p.outcome]}</span>
-            </div>
-            <div style={{ display:"flex", gap:18, flexWrap:"wrap" }}>
-              {[["Margin",`${p.current} → ${p.proposed}`],["eCPM",`$${p.ecpm}`],["Avg Bid",`$${p.avg_bid}`],["Fill",p.fill],["Profit",fmt(p.profit)]].map(([l,v])=>(
-                <div key={l} style={{ display:"flex", flexDirection:"column", gap:2 }}>
-                  <span style={{ color:T.textMuted, fontSize:10, fontFamily:"monospace" }}>{l}</span>
-                  <span style={{ color:T.text, fontFamily:"monospace", fontSize:12 }}>{v}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        ))}
-      </div>
-      <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:12, padding:18 }}>
-        <SectionHeader title="eCPM vs Avg Bid" />
-        <ResponsiveContainer width="100%" height={170}>
-          <BarChart data={MOCK_OPTIMIZER.map(p=>({ name:p.publisher.split(" ")[0], ecpm:p.ecpm, avg_bid:p.avg_bid }))} margin={{ top:5, right:10, left:-20, bottom:0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke={T.border} />
-            <XAxis dataKey="name" tick={{ fontSize:11, fill:T.textMuted }} />
-            <YAxis tick={{ fontSize:9, fill:T.textMuted }} tickFormatter={v=>`$${v}`} />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend wrapperStyle={{ fontSize:11, color:T.textMuted }} />
-            <Bar dataKey="ecpm"    name="eCPM"    fill={T.pll}     radius={[4,4,0,0]} />
-            <Bar dataKey="avg_bid" name="Avg Bid" fill={T.attekmi} radius={[4,4,0,0]} />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
-    </div>
-  );
-};
-
 // ─── Daily Summary Tab ────────────────────────────────────────────────────────
 const DailyTab = ({ DATA }) => {
   const dailyMap = {};
@@ -823,7 +764,6 @@ const TABS = [
   { id:"overview",  label:"Overview",         icon:"◈" },
   { id:"hourly",    label:"Hourly Monitor",   icon:"⏱" },
   { id:"alerts",    label:"Alerts",           icon:"🔔" },
-  { id:"optimizer", label:"Margin Optimizer", icon:"📊" },
   { id:"daily",     label:"Daily Summary",    icon:"📅" },
 ];
 
@@ -884,7 +824,6 @@ export default function App() {
           {tab==="overview"  && <OverviewTab  {...tabProps} />}
           {tab==="hourly"    && <HourlyTab    {...tabProps} />}
           {tab==="alerts"    && <AlertsTab    {...tabProps} />}
-          {tab==="optimizer" && <OptimizerTab {...tabProps} />}
           {tab==="daily"     && <DailyTab     {...tabProps} />}
         </main>
 
