@@ -32,6 +32,14 @@ async function fetchMonth(month) {
   const url = month ? `${API_URL}?month=${encodeURIComponent(month)}` : API_URL;
   const res = await fetch(url, { method: "GET" });
   const text = await res.text();
+  if (!res.ok) {
+    // HTTP errors (e.g. 401 Unauthorized) must not be treated as live data:
+    // throwing here leaves raw unset, so the UI shows DEMO + the error
+    // banner instead of a LIVE badge over zeroed-out numbers.
+    let detail = text.slice(0, 120);
+    try { detail = JSON.parse(text).error || detail; } catch {}
+    throw new Error(`HTTP ${res.status}${detail ? ": " + detail : ""}`);
+  }
   try { return JSON.parse(text); }
   catch { throw new Error("Bad JSON: " + text.slice(0, 120)); }
 }
