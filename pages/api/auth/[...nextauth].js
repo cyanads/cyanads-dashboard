@@ -6,7 +6,9 @@ const ALLOWED_EMAILS = [
   "sgl.roy@gmail.com"
 ];
 
-export default NextAuth({
+// Exported so other API routes (e.g. pages/api/data.js) can verify the
+// session server-side with getServerSession(req, res, authOptions).
+export const authOptions = {
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID,
@@ -22,4 +24,6 @@ export default NextAuth({
     signIn: "/login",
   },
   secret: process.env.NEXTAUTH_SECRET,
-});
+};
+
+export default NextAuth(authOptions);
