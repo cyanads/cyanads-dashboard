@@ -158,6 +158,13 @@ function transformData(raw) {
   //  2) Separately, an ad-serving charge of $0.00005 CPM applies to unfilled
   //     opportunities for any hour where fill rate falls below 0.05%. This
   //     charge is NOT subject to the $500 minimum — it's billed in full, on top.
+  //     Newer monitor rows already net this charge out of sheet PROFIT and
+  //     carry it in AD_SERVING_FEE (column L, present even when 0); for those
+  //     rows it must NOT be subtracted again. Historical rows have no
+  //     AD_SERVING_FEE (key absent, or an empty cell once the header exists)
+  //     and their PROFIT excludes the charge, so the computed charge is
+  //     still subtracted for them. ad_serving_charge is the fee to display;
+  //     ad_serving_deduction is the part not yet in PROFIT (0 for new rows).
   const PLL_AD_SERVING_CPM    = 0.00005; // $ per 1000 unfilled opportunities
   const PLL_FILL_RATE_FLOOR   = 0.05;    // percent
 
@@ -167,9 +174,16 @@ function transformData(raw) {
     const requests     = +parseInt(r.REQUESTS    || 0);
     const fill_rate     = +parseFloat(r.FILL_RATE_PCT || 0).toFixed(2);
     const unfilled       = Math.max(0, requests - impressions);
-    const ad_serving_charge = fill_rate < PLL_FILL_RATE_FLOOR
+    const computed_ad_serving = fill_rate < PLL_FILL_RATE_FLOOR
       ? +((unfilled / 1000) * PLL_AD_SERVING_CPM).toFixed(4)
       : 0;
+    const sheet_fee_raw = r.AD_SERVING_FEE;
+    const sheet_fee = (sheet_fee_raw === undefined || sheet_fee_raw === null || String(sheet_fee_raw).trim() === "")
+      ? null
+      : parseFloat(sheet_fee_raw);
+    const has_sheet_fee = sheet_fee !== null && Number.isFinite(sheet_fee);
+    const ad_serving_charge    = has_sheet_fee ? +sheet_fee.toFixed(4) : computed_ad_serving;
+    const ad_serving_deduction = has_sheet_fee ? 0 : computed_ad_serving;
     return {
       label: `${toISO(r.DATE)} ${String(r.HOUR).padStart(2,"0")}:00`,
       date: toISO(r.DATE),
@@ -183,6 +197,7 @@ function transformData(raw) {
       fill_rate,
       unfilled,
       ad_serving_charge,
+      ad_serving_deduction,
     };
   });
   const pllMtd = pllHourly.reduce((acc, r) => ({
@@ -194,7 +209,8 @@ function transformData(raw) {
     requests:    acc.requests    + r.requests,
     unfilled:    acc.unfilled    + r.unfilled,
     ad_serving_charge: acc.ad_serving_charge + r.ad_serving_charge,
-  }), { revenue:0, pub_cost:0, limelight_fee_raw:0, profit:0, impressions:0, requests:0, unfilled:0, ad_serving_charge:0 });
+    ad_serving_deduction: acc.ad_serving_deduction + r.ad_serving_deduction,
+  }), { revenue:0, pub_cost:0, limelight_fee_raw:0, profit:0, impressions:0, requests:0, unfilled:0, ad_serving_charge:0, ad_serving_deduction:0 });
   // $500/mo minimum on the 10% limelight fee, prorated by days elapsed in the
   // month — since pllHourly IS the full month's data, this naturally settles
   // to the flat $500 once the month's real fee clears it, and to a smaller
@@ -202,8 +218,10 @@ function transformData(raw) {
   const limelightInfo = pllLimelightWithMin(pllHourly, pllHourly);
   pllMtd.limelight_fee = limelightInfo.fee;
   pllMtd.ad_serving_charge = +pllMtd.ad_serving_charge.toFixed(2);
-  // Net profit nets out both the (prorated-floor) limelight fee and the uncapped ad-serving charge
-  pllMtd.profit = +(pllMtd.profit - (pllMtd.limelight_fee - pllMtd.limelight_fee_raw) - pllMtd.ad_serving_charge).toFixed(2);
+  // Net profit nets out both the (prorated-floor) limelight fee and the part
+  // of the uncapped ad-serving charge not already netted in sheet PROFIT
+  // (ad_serving_deduction: historical rows only — see above).
+  pllMtd.profit = +(pllMtd.profit - (pllMtd.limelight_fee - pllMtd.limelight_fee_raw) - pllMtd.ad_serving_deduction).toFixed(2);
   pllMtd.margin_pct = pllMtd.revenue > 0 ? +((pllMtd.profit / pllMtd.revenue) * 100).toFixed(1) : 0;
   result["PLL"] = { color: T.pll, hourly: pllHourly, mtd: pllMtd };
 
@@ -436,7 +454,8 @@ const OverviewTab = ({ DATA, DATA_LM, fetchLastMonth }) => {
     profit:       acc.profit       + (r.profit      || 0),
     impressions:  acc.impressions  + (r.impressions || 0),
     ad_serving_charge: acc.ad_serving_charge + (r.ad_serving_charge || 0),
-  }), { revenue:0, pub_cost:0, limelight_fee:0, server_fee:0, platform_cost:0, profit:0, impressions:0, ad_serving_charge:0 });
+    ad_serving_deduction: acc.ad_serving_deduction + (r.ad_serving_deduction || 0),
+  }), { revenue:0, pub_cost:0, limelight_fee:0, server_fee:0, platform_cost:0, profit:0, impressions:0, ad_serving_charge:0, ad_serving_deduction:0 });
 
   const filteredPLL = getFilteredHourly("PLL");
   const filteredAtt = getFilteredHourly("Attekmi");
@@ -455,7 +474,9 @@ const OverviewTab = ({ DATA, DATA_LM, fetchLastMonth }) => {
   const pllLimelightRaw = aggPLL.limelight_fee;
   const limelightInfo = pllLimelightWithMin(filteredPLL, fullMonthPLL);
   aggPLL.limelight_fee = limelightInfo.fee;
-  aggPLL.profit = aggPLL.profit - (aggPLL.limelight_fee - pllLimelightRaw) - aggPLL.ad_serving_charge;
+  // Subtract only the ad-serving part not already netted in sheet PROFIT
+  // (historical rows without AD_SERVING_FEE); new rows are already net.
+  aggPLL.profit = aggPLL.profit - (aggPLL.limelight_fee - pllLimelightRaw) - aggPLL.ad_serving_deduction;
   aggPLL.margin_pct = aggPLL.revenue > 0 ? +((aggPLL.profit / aggPLL.revenue) * 100).toFixed(1) : 0;
   aggAtt.margin_pct = aggAtt.revenue > 0 ? +((aggAtt.profit / aggAtt.revenue) * 100).toFixed(1) : 0;
   aggIsc.margin_pct = aggIsc.revenue > 0 ? +((aggIsc.profit / aggIsc.revenue) * 100).toFixed(1) : 0;
